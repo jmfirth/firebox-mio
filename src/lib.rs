@@ -40,7 +40,13 @@
 //!
 //! The available features are described in the [`features`] module.
 
-#[cfg(all(target_family = "wasm", not(target_os = "wasi")))]
+// Firebox Linux (`wasm{32,64}-unknown-linux-muslfirebox`) is Linux on a wasm architecture and
+// takes the Unix (epoll) selector through its libc.
+#[cfg(all(
+    target_family = "wasm",
+    not(target_os = "wasi"),
+    not(all(target_os = "linux", target_abi = "firebox"))
+))]
 compile_error!("This wasm target is unsupported by mio. If using Tokio, disable the net feature.");
 
 // macros used internally
