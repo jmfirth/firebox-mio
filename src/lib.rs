@@ -40,7 +40,13 @@
 //!
 //! The available features are described in the [`features`] module.
 
-#[cfg(all(target_family = "wasm", not(target_os = "wasi")))]
+// A wasm target whose `target_os` is "linux" (Firebox Linux, `wasm{32,64}-unknown-linux-muslfirebox`;
+// WALI, `wasm32-wali-linux-musl`) is a Linux target: its libc provides epoll, eventfd and pipe2, so
+// it is `unix` and takes the Linux arm (`selector/epoll.rs`, `waker/eventfd.rs`) like any other.
+#[cfg(all(
+    target_family = "wasm",
+    not(any(target_os = "wasi", target_os = "linux"))
+))]
 compile_error!("This wasm target is unsupported by mio. If using Tokio, disable the net feature.");
 
 // macros used internally

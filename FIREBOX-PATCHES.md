@@ -5,8 +5,9 @@
 **Remote:** `jmfirth/firebox-mio`.
 **Consumed by:** the codex `[patch.crates-io]` graph (`../firebox-forks/codex`, `codex-rs/Cargo.toml`).
 
-Every patch is `#[cfg]`-scoped to the `(target_os = "wasi", target_env = "p1")` triple.
-Non-wasi targets compile byte-identically to upstream 1.2.0.
+Every patch but SH5 is `#[cfg]`-scoped to the `(target_os = "wasi", target_env = "p1")` triple.
+SH5 changes only which wasm targets the unsupported-target `compile_error!` refuses. Native
+targets compile byte-identically to upstream 1.2.0.
 
 ## The arms
 
@@ -15,6 +16,7 @@ Non-wasi targets compile byte-identically to upstream 1.2.0.
 | **CN8** — wasip1 client sockets | `src/sys/wasip1/mod.rs` (`cfg_net!`/`mod tcp`), `src/net/tcp/{stream,listener}.rs`, `src/sys/mod.rs`, `src/lib.rs` | `tcp::connect` + `tcp::bind` over `std::net`, and the un-gating of `TcpStream::connect` / `TcpListener::bind` on the triple. Upstream's wasip1 backend is *accept-only* because it targets preview1's socket ABI, which has no `sock_connect`/`sock_open`/`sock_bind`; firebox's libc routes `std::net` through the richer `wasix_32v1` namespace, so the client side works at runtime. |
 | **ESV** — wasip1 `SourceFd` | `src/sys/wasip1/mod.rs` (`mod sourcefd`), `src/lib.rs` (`pub mod wasi`) | An `event::Source` adapter over `&RawFd`, mirroring `sys/unix/sourcefd.rs`. Upstream exposes `SourceFd` on unix/hermit/non-p1-wasi only; tokio's `process` imp registers child pipe fds through it, so a wasip1 `process` arm needs it here. |
 | **#XWJ** — cross-thread `Waker` | `src/sys/wasip1/mod.rs` (`Selector::waker_receiver_fd`, `mod waker`, `drain_waker_fd`), `src/lib.rs`, `src/waker.rs` | A real wasip1 `Waker` over an anonymous `pipe(2)`. Upstream ships none — its own module doc says "there is no way to support to wake-up a thread from calling `poll_oneoff`" — and `src/lib.rs` gates `mod waker` / `pub use waker::Waker` behind `not(target_os = "wasi")`, so `mio::Waker` does not exist as a type. Tokio therefore makes `Handle::unpark()` an empty no-op on wasi, and every foreign-OS-thread wake (`spawn_blocking`, sqlx, cross-worker send) is silently dropped. Companion patch: `jmfirth/firebox-tokio`. |
+| **SH5** — wasm with `target_os = "linux"` is Linux | `src/lib.rs` | The unsupported-wasm `compile_error!` also exempts `target_os = "linux"` (Firebox Linux `wasm{32,64}-unknown-linux-muslfirebox`, WALI), as upstream 1.2.5 exempts emscripten. Such a target is `unix` with `target_os = "linux"`, so `sys/unix` selects `selector/epoll.rs` and `waker/eventfd.rs` with no further cfg change. Upstreamable as is. Retires when upstream mio admits `target_os = "linux"` on wasm. |
 
 ## #XWJ — the two decisions that are load-bearing, not stylistic
 
